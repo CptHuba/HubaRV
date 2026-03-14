@@ -4,6 +4,8 @@
 pub struct ElfInfo {
     pub entry: u32,
     pub tohost_addr: Option<u32>,
+    pub begin_signature: Option<u32>,
+    pub end_signature: Option<u32>,
 }
 
 fn u16_at(data: &[u8], off: usize) -> u16 {
@@ -50,8 +52,15 @@ pub fn load(data: &[u8], bus: &mut crate::bus::Bus) -> Result<ElfInfo, String> {
     }
 
     let tohost_addr = find_symbol(data, shoff, shentsize, shnum, "tohost");
+    let begin_signature = find_symbol(data, shoff, shentsize, shnum, "begin_signature");
+    let end_signature = find_symbol(data, shoff, shentsize, shnum, "end_signature");
 
-    Ok(ElfInfo { entry, tohost_addr })
+    Ok(ElfInfo {
+        entry,
+        tohost_addr,
+        begin_signature,
+        end_signature,
+    })
 }
 
 fn find_symbol(

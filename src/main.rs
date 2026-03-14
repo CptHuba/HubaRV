@@ -5,43 +5,90 @@ mod elf;
 use bus::{Bus, DRAM_BASE};
 use cpu::{Cpu, Exception};
 
+fn dump_signature(bus: &Bus, begin: u32, end: u32, path: &str) {
+    use std::io::Write;
+    let mut f = std::fs::File::create(path).unwrap_or_else(|e| {
+        eprintln!("Failed to create signature file {}: {}", path, e);
+        std::process::exit(1);
+    });
+    let mut addr = begin;
+    while addr < end {
+        let word = bus.load32(addr).unwrap_or(0);
+        writeln!(f, "{:08x}", word).unwrap();
+        addr += 4;
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    if args.len() < 2 {
-        eprintln!("Usage: {} <elf-or-binary>", args[0]);
-        std::process::exit(1);
+
+    let mut file_path = None;
+    let mut sig_file = None;
+
+    let mut i = 1;
+    while i < args.len() {
+        if args[i].starts_with("--sig-file=") {
+            sig_file = Some(args[i]["--sig-file=".len()..].to_string());
+        } else if args[i] == "--sig-file" {
+            i += 1;
+            sig_file = Some(args.get(i).cloned().unwrap_or_else(|| {
+                eprintln!("--sig-file requires a path");
+                std::process::exit(1);
+            }));
+        } else if file_path.is_none() {
+            file_path = Some(args[i].clone());
+        }
+        i += 1;
     }
 
-    let data = std::fs::read(&args[1]).unwrap_or_else(|e| {
-        eprintln!("Failed to read {}: {}", args[1], e);
+    let file_path = file_path.unwrap_or_else(|| {
+        eprintln!("Usage: {} [--sig-file=<path>] <elf-or-binary>", args[0]);
+        std::process::exit(1);
+    });
+
+    let data = std::fs::read(&file_path).unwrap_or_else(|e| {
+        eprintln!("Failed to read {}: {}", file_path, e);
         std::process::exit(1);
     });
 
     let mut bus = Bus::new(vec![]);
     let is_elf = data.len() >= 4 && &data[0..4] == b"\x7fELF";
 
-    let (entry, tohost_addr) = if is_elf {
+    let (entry, tohost_addr, begin_sig, end_sig) = if is_elf {
         let info = elf::load(&data, &mut bus).unwrap_or_else(|e| {
             eprintln!("ELF error: {}", e);
             std::process::exit(1);
         });
-        (info.entry, info.tohost_addr)
+        (
+            info.entry,
+            info.tohost_addr,
+            info.begin_signature,
+            info.end_signature,
+        )
     } else {
         // Raw binary, load at DRAM_BASE, no HTIF
         bus.load_segment(DRAM_BASE, &data).unwrap_or_else(|e| {
             eprintln!("Load error: {}", e);
             std::process::exit(1);
         });
-        (DRAM_BASE, None)
+        (DRAM_BASE, None, None, None)
     };
 
     let mut cpu = Cpu::new(entry);
+
+    // Closure to dump signature before exiting
+    let maybe_dump_sig = |bus: &Bus| {
+        if let (Some(path), Some(begin), Some(end)) = (&sig_file, begin_sig, end_sig) {
+            dump_signature(bus, begin, end, path);
+        }
+    };
 
     loop {
         // HTIF check if the test wrote a result to tohost
         if let Some(tohost) = tohost_addr {
             if let Ok(val) = bus.load32(tohost) {
                 if val != 0 {
+                    maybe_dump_sig(&bus);
                     if val == 1 {
                         eprintln!("PASS");
                         std::process::exit(0);
@@ -61,6 +108,7 @@ fn main() {
                 match syscall {
                     93 => {
                         // exit(code)
+                        maybe_dump_sig(&bus);
                         let code = cpu.reg(10) as i32; // a0
                         std::process::exit(code);
                     }
