@@ -1,5 +1,7 @@
 /// Minimal ELF32 loader
 /// Loads PT_LOAD segments into the bus and finds the 'tohost' symbol address
+/// Also finds the entry point for PC to start execution, and begin_signature
+/// end_signature mark the region where RISCOF arch-tests write their results
 
 pub struct ElfInfo {
     pub entry: u32,
