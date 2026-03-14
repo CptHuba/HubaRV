@@ -1,3 +1,7 @@
 /target
 GUIDE.md
 .claude/
+.venv/
+riscof_work/
+riscv-arch-test/
+__pycache__/

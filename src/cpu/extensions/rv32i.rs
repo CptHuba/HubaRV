@@ -417,8 +417,7 @@ pub fn execute(inst: &Inst, cpu: &mut Cpu, bus: &mut Bus, pc: u32) -> Result<u32
     }
 }
 
-// ── Immediate helpers ─────────────────────────────────────────────────────────
-
+// Immediate helpers
 fn imm_i(raw: u32) -> i32 {
     (raw as i32) >> 20
 }

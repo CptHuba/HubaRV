@@ -2,7 +2,7 @@
 
 A RISC-V RV32 emulator written in Rust. Work in progress.
 
-Loads ELF32 binaries and flat binaries, runs them on a simulated RV32 core with a flat DRAM model. Currently passes all 42 official `rv32ui-p` ISA tests.
+Loads ELF32 binaries and flat binaries, runs them on a simulated RV32 core with a flat DRAM model.
 
 ## Status
 
@@ -34,15 +34,23 @@ Syscalls handled: `write` (fd, buf, len) and `exit` (Linux ECALL ABI).
 
 ## Testing
 
-```bash
-cargo build
+Uses [RISCOF](https://github.com/riscv-software-src/riscof) with [Spike](https://github.com/riscv-software-src/riscv-isa-sim) as reference model.
 
-for t in tests/rv32ui/*; do ./target/debug/hubarv "$t" 2>&1; echo "$(basename $t)"; done
-for t in tests/rv32um/*; do ./target/debug/hubarv "$t" 2>&1; echo "$(basename $t)"; done
-for t in tests/rv32ua/*; do ./target/debug/hubarv "$t" 2>&1; echo "$(basename $t)"; done
-for t in tests/rv32uf/*; do ./target/debug/hubarv "$t" 2>&1; echo "$(basename $t)"; done
+### Setup
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install riscof
+riscof arch-test --clone
 ```
 
-`PASS` on stderr = test passed. `FAIL (test case N)` = test N failed.
+Spike must be installed and on `PATH` (see `config.ini` for the configured path).
 
-Test binaries are from the [riscv-tests](https://github.com/riscv-software-src/riscv-tests) suite, built with `XLEN=32` targeting physical memory (`-p-` variants).
+### Run tests
+
+```bash
+./run_tests.sh        # run all enabled suites
+./run_tests.sh I      # run a specific suite
+./run_tests.sh I M    # run multiple suites
+```
