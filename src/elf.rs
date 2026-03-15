@@ -1,7 +1,7 @@
-/// Minimal ELF32 loader
-/// Loads PT_LOAD segments into the bus and finds the 'tohost' symbol address
-/// Also finds the entry point for PC to start execution, and begin_signature
-/// end_signature mark the region where RISCOF arch-tests write their results
+//! Minimal ELF32 loader
+//! Loads PT_LOAD segments into the bus and finds the 'tohost' symbol address
+//! Also finds the entry point for PC to start execution, and begin_signature
+//! end_signature mark the region where RISCOF arch-tests write their results
 
 pub struct ElfInfo {
     pub entry: u32,
@@ -42,7 +42,7 @@ pub fn load(data: &[u8], bus: &mut crate::bus::Bus) -> Result<ElfInfo, String> {
     // Load all PT_LOAD segments into DRAM
     for i in 0..phnum {
         let ph = phoff + i * phentsize;
-        let p_type = u32_at(data, ph + 0);
+        let p_type = u32_at(data, ph);
         let p_offset = u32_at(data, ph + 4) as usize;
         let p_paddr = u32_at(data, ph + 12);
         let p_filesz = u32_at(data, ph + 16) as usize;
@@ -90,7 +90,7 @@ fn find_symbol(
         let num_syms = sh_size / 16; // each Elf32_Sym is 16 bytes
         for j in 0..num_syms {
             let sym = sh_offset + j * 16;
-            let st_name = u32_at(data, sym + 0) as usize;
+            let st_name = u32_at(data, sym) as usize;
             let st_value = u32_at(data, sym + 4);
 
             if read_cstr(data, strtab_off + st_name) == name {

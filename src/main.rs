@@ -85,18 +85,17 @@ fn main() {
 
     loop {
         // HTIF check if the test wrote a result to tohost
-        if let Some(tohost) = tohost_addr {
-            if let Ok(val) = bus.load32(tohost) {
-                if val != 0 {
-                    maybe_dump_sig(&bus);
-                    if val == 1 {
-                        eprintln!("PASS");
-                        std::process::exit(0);
-                    } else {
-                        eprintln!("FAIL (test case {})", val >> 1);
-                        std::process::exit(1);
-                    }
-                }
+        if let Some(tohost) = tohost_addr
+            && let Ok(val) = bus.load32(tohost)
+            && val != 0
+        {
+            maybe_dump_sig(&bus);
+            if val == 1 {
+                eprintln!("PASS");
+                std::process::exit(0);
+            } else {
+                eprintln!("FAIL (test case {})", val >> 1);
+                std::process::exit(1);
             }
         }
 

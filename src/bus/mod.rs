@@ -15,7 +15,7 @@ impl Bus {
     }
 
     fn idx(&self, addr: u32) -> Option<usize> {
-        if addr >= DRAM_BASE && addr < DRAM_BASE + DRAM_SIZE {
+        if (DRAM_BASE..DRAM_BASE + DRAM_SIZE).contains(&addr) {
             Some((addr - DRAM_BASE) as usize)
         } else {
             None
@@ -69,7 +69,7 @@ impl Bus {
             .ok_or_else(|| format!("address 0x{:08x} out of DRAM range", addr))?;
         let end = start + data.len();
         if end > self.dram.len() {
-            return Err(format!("segment overflows DRAM"));
+            return Err("segment overflows DRAM".to_string());
         }
         self.dram[start..end].copy_from_slice(data);
         Ok(())
