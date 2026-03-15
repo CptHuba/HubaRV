@@ -107,13 +107,11 @@ fn main() {
                 let syscall = cpu.reg(17); // a7
                 match syscall {
                     93 => {
-                        // exit(code)
                         maybe_dump_sig(&bus);
                         let code = cpu.reg(10) as i32; // a0
                         std::process::exit(code);
                     }
                     64 => {
-                        // write(fd, buf, len)
                         let buf = cpu.reg(11); // a1
                         let len = cpu.reg(12); // a2
                         for i in 0..len {
@@ -122,8 +120,8 @@ fn main() {
                                 Err(_) => break,
                             }
                         }
-                        cpu.set_reg(10, len); // return bytes written
-                        cpu.pc = cpu.pc.wrapping_add(4); // advance past ecall
+                        cpu.set_reg(10, len);
+                        cpu.pc = cpu.pc.wrapping_add(4);
                     }
                     n => {
                         eprintln!("Unhandled ECALL a7={}", n);

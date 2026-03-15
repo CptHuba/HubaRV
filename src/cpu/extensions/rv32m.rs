@@ -51,11 +51,14 @@ pub fn try_decode(raw: u32) -> Option<Instruction> {
 pub fn execute(inst: &Inst, cpu: &mut Cpu, _bus: &mut Bus, pc: u32) -> Result<u32, Exception> {
     match inst {
         Inst::Mul { rd, rs1, rs2 } => {
-            todo!()
+            cpu.set_reg(*rd, cpu.reg(*rs1) * cpu.reg(*rs2));
+            Ok(pc.wrapping_add(4))
         }
 
         Inst::Mulh { rd, rs1, rs2 } => {
-            todo!()
+            let product = cpu.reg(*rs1) as i32 as i64 * cpu.reg(*rs2) as i32 as i64;
+            cpu.set_reg(*rd, (product >> 32) as u32);
+            Ok(pc.wrapping_add(4))
         }
 
         Inst::Mulhsu { rd, rs1, rs2 } => {
