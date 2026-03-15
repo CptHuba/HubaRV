@@ -1,5 +1,5 @@
-pub mod extensions;
-pub use extensions::Instruction;
+pub mod instructions;
+pub use instructions::Instruction;
 
 pub struct Cpu {
     pub regs: [u32; 32], // x0..x31  (x0 hardwired to 0)
@@ -30,7 +30,7 @@ impl Cpu {
 
     pub fn read_csr(&self, csr: usize) -> u32 {
         match csr {
-            0xf14 => 0, // mhartid: always 0 (single core)
+            0xf14 => 0, // mhartid always 0 (single core)
             _ => self.csrs[csr],
         }
     }
@@ -44,7 +44,7 @@ impl Cpu {
 
     pub fn step(&mut self, bus: &mut crate::bus::Bus) -> Result<(), Exception> {
         let raw = bus.load32(self.pc)?;
-        let inst = extensions::decode(raw)?;
+        let inst = instructions::decode(raw);
         let next_pc = inst.execute(self, bus, self.pc)?;
         self.pc = next_pc;
         Ok(())

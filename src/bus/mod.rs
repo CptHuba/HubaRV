@@ -62,7 +62,7 @@ impl Bus {
         Ok(())
     }
 
-    /// Copy a byte slice into DRAM at the given physical address (used by ELF loader).
+    /// Copy a byte slice into DRAM at the given physical address (used by ELF loader)
     pub fn load_segment(&mut self, addr: u32, data: &[u8]) -> Result<(), String> {
         let start = self
             .idx(addr)
