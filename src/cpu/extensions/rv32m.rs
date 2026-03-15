@@ -62,27 +62,63 @@ pub fn execute(inst: &Inst, cpu: &mut Cpu, _bus: &mut Bus, pc: u32) -> Result<u3
         }
 
         Inst::Mulhsu { rd, rs1, rs2 } => {
-            todo!()
+            let product = cpu.reg(*rs1) as i32 as i64 * cpu.reg(*rs2) as u64 as i64;
+            cpu.set_reg(*rd, (product >> 32) as u32);
+            Ok(pc.wrapping_add(4))
         }
 
         Inst::Mulhu { rd, rs1, rs2 } => {
-            todo!()
+            let product = cpu.reg(*rs1) as u64 * cpu.reg(*rs2) as u64;
+            cpu.set_reg(*rd, (product >> 32) as u32);
+            Ok(pc.wrapping_add(4))
         }
 
         Inst::Div { rd, rs1, rs2 } => {
-            todo!()
+            let a = cpu.reg(*rs1) as i32;
+            let b = cpu.reg(*rs2) as i32;
+            let result = if b == 0 {
+                -1i32 as u32
+            } else if a == i32::MIN && b == -1 {
+                i32::MIN as u32
+            } else {
+                (a / b) as u32
+            };
+            cpu.set_reg(*rd, result);
+            Ok(pc.wrapping_add(4))
         }
 
         Inst::Divu { rd, rs1, rs2 } => {
-            todo!()
+            let result = if cpu.reg(*rs2) == 0 {
+                0xFFFFFFFF
+            } else {
+                cpu.reg(*rs1) / cpu.reg(*rs2)
+            };
+            cpu.set_reg(*rd, result);
+            Ok(pc.wrapping_add(4))
         }
 
         Inst::Rem { rd, rs1, rs2 } => {
-            todo!()
+            let a = cpu.reg(*rs1) as i32;
+            let b = cpu.reg(*rs2) as i32;
+            let result = if b == 0 {
+                a as u32
+            } else if a == i32::MIN && b == -1 {
+                0
+            } else {
+                (a % b) as u32
+            };
+            cpu.set_reg(*rd, result);
+            Ok(pc.wrapping_add(4))
         }
 
         Inst::Remu { rd, rs1, rs2 } => {
-            todo!()
+            let result = if cpu.reg(*rs2) == 0 {
+                cpu.reg(*rs1)
+            } else {
+                cpu.reg(*rs1) % cpu.reg(*rs2)
+            };
+            cpu.set_reg(*rd, result);
+            Ok(pc.wrapping_add(4))
         }
     }
 }
