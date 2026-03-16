@@ -1,6 +1,7 @@
 use crate::bus::Bus;
 use crate::cpu::{Cpu, Exception};
 
+
 #[derive(Debug, Clone, Copy)]
 pub struct Instruction {
     pub raw: u32,
@@ -309,200 +310,94 @@ impl Instruction {
                     _ => Err(Exception::IllegalInstruction(raw)),
                 }
             }
-            // RV32A
+            // RV32A, ignore release/acquire because single core
+            // When going multicore, update
             0b0101111 => {
-                todo!("RV32A")
-            }
-            // RV32F - FLW
-            0b0000111 => {
-                let imm = imm_i(raw);
-                let addr = cpu.reg(rs1).wrapping_add(imm as u32);
-                let val = bus.load32(addr)?;
-                cpu.set_freg(rd, val);
-                Ok(next)
-            }
-            // RV32F - FSW
-            0b0100111 => {
-                let imm = imm_s(raw);
-                let addr = cpu.reg(rs1).wrapping_add(imm as u32);
-                let val = cpu.freg(rs2);
-                bus.store32(addr, val)?;
-                Ok(next)
-            }
-            // RV32F - FMADD.S
-            0b1000011 => {
-                let rs3 = (self.funct7 >> 2) as usize;
-                let a = f32::from_bits(cpu.freg(rs1));
-                let b = f32::from_bits(cpu.freg(rs2));
-                let c = f32::from_bits(cpu.freg(rs3));
-                cpu.set_freg(rd, (a * b + c).to_bits());
-                Ok(next)
-            }
-            // RV32F - FMSUB.S
-            0b1000111 => {
-                let rs3 = (self.funct7 >> 2) as usize;
-                let a = f32::from_bits(cpu.freg(rs1));
-                let b = f32::from_bits(cpu.freg(rs2));
-                let c = f32::from_bits(cpu.freg(rs3));
-                cpu.set_freg(rd, (a * b - c).to_bits());
-                Ok(next)
-            }
-            // RV32F - FNMSUB.S
-            0b1001011 => {
-                let rs3 = (self.funct7 >> 2) as usize;
-                let a = f32::from_bits(cpu.freg(rs1));
-                let b = f32::from_bits(cpu.freg(rs2));
-                let c = f32::from_bits(cpu.freg(rs3));
-                cpu.set_freg(rd, (-(a * b) + c).to_bits());
-                Ok(next)
-            }
-            // RV32F - FNMADD.S
-            0b1001111 => {
-                let rs3 = (self.funct7 >> 2) as usize;
-                let a = f32::from_bits(cpu.freg(rs1));
-                let b = f32::from_bits(cpu.freg(rs2));
-                let c = f32::from_bits(cpu.freg(rs3));
-                cpu.set_freg(rd, (-(a * b) - c).to_bits());
-                Ok(next)
-            }
-            // RV32F - OP-FP
-            0b1010011 => {
-                let a = f32::from_bits(cpu.freg(rs1));
-                let b = f32::from_bits(cpu.freg(rs2));
-                match self.funct7 {
-                    0x00 => {
-                        cpu.set_freg(rd, (a + b).to_bits());
-                        Ok(next)
-                    } // FADD.S
-                    0x04 => {
-                        cpu.set_freg(rd, (a - b).to_bits());
-                        Ok(next)
-                    } // FSUB.S
-                    0x08 => {
-                        cpu.set_freg(rd, (a * b).to_bits());
-                        Ok(next)
-                    } // FMUL.S
-                    0x0C => {
-                        cpu.set_freg(rd, (a / b).to_bits());
-                        Ok(next)
-                    } // FDIV.S
-                    0x2C => {
-                        cpu.set_freg(rd, a.sqrt().to_bits());
-                        Ok(next)
-                    } // FSQRT.S
-                    0x10 => {
-                        // FSGNJ variants
-                        let (ra, rb) = (cpu.freg(rs1), cpu.freg(rs2));
-                        let result = match self.funct3 {
-                            0b000 => (ra & 0x7FFFFFFF) | (rb & 0x80000000), // FSGNJ
-                            0b001 => (ra & 0x7FFFFFFF) | (!rb & 0x80000000), // FSGNJN
-                            0b010 => (ra & 0x7FFFFFFF) | ((ra ^ rb) & 0x80000000), // FSGNJX
-                            _ => return Err(Exception::IllegalInstruction(raw)),
-                        };
-                        cpu.set_freg(rd, result);
+                let funct5 = self.funct7 >> 2;
+                match funct5 {
+                    0b00010 => { // LR.W
+                        let addr = cpu.reg(rs1);
+                        let val = bus.load32(addr)?;
+                        cpu.reservation = Some(addr);
+                        cpu.set_reg(rd, val);
                         Ok(next)
                     }
-                    0x14 => {
-                        // FMIN/FMAX
-                        let result = match self.funct3 {
-                            0b000 => {
-                                if a.is_nan() && b.is_nan() {
-                                    f32::NAN
-                                } else if a.is_nan() {
-                                    b
-                                } else if b.is_nan() {
-                                    a
-                                } else if a == b {
-                                    if a.is_sign_negative() { a } else { b }
-                                } else {
-                                    a.min(b)
-                                }
-                            }
-                            0b001 => {
-                                if a.is_nan() && b.is_nan() {
-                                    f32::NAN
-                                } else if a.is_nan() {
-                                    b
-                                } else if b.is_nan() {
-                                    a
-                                } else if a == b {
-                                    if a.is_sign_positive() { a } else { b }
-                                } else {
-                                    a.max(b)
-                                }
-                            }
-                            _ => return Err(Exception::IllegalInstruction(raw)),
-                        };
-                        cpu.set_freg(rd, result.to_bits());
-                        Ok(next)
-                    }
-                    0x50 => {
-                        // FEQ/FLT/FLE
-                        let result = match self.funct3 {
-                            0b010 => (a == b) as u32, // FEQ
-                            0b001 => (a < b) as u32,  // FLT
-                            0b000 => (a <= b) as u32, // FLE
-                            _ => return Err(Exception::IllegalInstruction(raw)),
-                        };
-                        cpu.set_reg(rd, result);
-                        Ok(next)
-                    }
-                    0x60 => {
-                        // FCVT float→int
-                        let result = match rs2 {
-                            0 => a as i32 as u32, // FCVT.W.S
-                            1 => a as u32,        // FCVT.WU.S
-                            _ => return Err(Exception::IllegalInstruction(raw)),
-                        };
-                        cpu.set_reg(rd, result);
-                        Ok(next)
-                    }
-                    0x68 => {
-                        // FCVT int→float
-                        let result = match rs2 {
-                            0 => (cpu.reg(rs1) as i32 as f32).to_bits(), // FCVT.S.W
-                            1 => (cpu.reg(rs1) as f32).to_bits(),        // FCVT.S.WU
-                            _ => return Err(Exception::IllegalInstruction(raw)),
-                        };
-                        cpu.set_freg(rd, result);
-                        Ok(next)
-                    }
-                    0x70 => match self.funct3 {
-                        0b000 => {
-                            cpu.set_reg(rd, cpu.freg(rs1));
-                            Ok(next)
-                        } // FMV.X.W
-                        0b001 => {
-                            // FCLASS
-                            let bits = cpu.freg(rs1);
-                            let f = f32::from_bits(bits);
-                            let sign = (bits >> 31) != 0;
-                            let class = if f.is_nan() {
-                                if bits & 0x00400000 != 0 {
-                                    1 << 9
-                                } else {
-                                    1 << 8
-                                }
-                            } else if f.is_infinite() {
-                                if sign { 1 << 0 } else { 1 << 7 }
-                            } else if bits & 0x7FFFFFFF == 0 {
-                                if sign { 1 << 3 } else { 1 << 4 }
-                            } else if f.is_subnormal() {
-                                if sign { 1 << 2 } else { 1 << 5 }
-                            } else if sign {
-                                1 << 1
-                            } else {
-                                1 << 6
-                            };
-                            cpu.set_reg(rd, class);
-                            Ok(next)
+                    0b00011 => { // SC.W
+                        let addr = cpu.reg(rs1);
+                        if cpu.reservation == Some(addr) {
+                            bus.store32(addr, cpu.reg(rs2))?;
+                            cpu.set_reg(rd, 0); // success
+                            cpu.reservation = None;
+                        } else {
+                            cpu.set_reg(rd, 1); // failure
                         }
-                        _ => Err(Exception::IllegalInstruction(raw)),
-                    },
-                    0x78 => {
-                        cpu.set_freg(rd, cpu.reg(rs1));
                         Ok(next)
-                    } // FMV.W.X
+                    }
+                    0b00001 => { // AMOSWAP.W
+                        let addr = cpu.reg(rs1);
+                        let old = bus.load32(addr)?;
+                        bus.store32(addr, cpu.reg(rs2))?;
+                        cpu.set_reg(rd, old);
+                        Ok(next)
+                    }
+                    0b00000 => { // AMOADD.W
+                        let addr = cpu.reg(rs1);
+                        let old = bus.load32(addr)?;
+                        bus.store32(addr, old.wrapping_add(cpu.reg(rs2)))?;
+                        cpu.set_reg(rd, old);
+                        Ok(next)
+                    }
+                    0b00100 => { // AMOXOR.W
+                        let addr = cpu.reg(rs1);
+                        let old = bus.load32(addr)?;
+                        bus.store32(addr, old ^ cpu.reg(rs2))?;
+                        cpu.set_reg(rd, old);
+                        Ok(next)
+                    }
+                    0b01100 => { // AMOAND.W
+                        let addr = cpu.reg(rs1);
+                        let old = bus.load32(addr)?;
+                        bus.store32(addr, old & cpu.reg(rs2))?;
+                        cpu.set_reg(rd, old);
+                        Ok(next)
+                    }
+                    0b01000 => { // AMOOR.W
+                        let addr = cpu.reg(rs1);
+                        let old = bus.load32(addr)?;
+                        bus.store32(addr, old | cpu.reg(rs2))?;
+                        cpu.set_reg(rd, old);
+                        Ok(next)
+                    }
+                    0b10000 => { // AMOMIN.W
+                        let addr = cpu.reg(rs1);
+                        let old = bus.load32(addr)?;
+                        let val = (old as i32).min(cpu.reg(rs2) as i32) as u32;
+                        bus.store32(addr, val)?;
+                        cpu.set_reg(rd, old);
+                        Ok(next)
+                    }
+                    0b10100 => { // AMOMAX.W
+                        let addr = cpu.reg(rs1);
+                        let old = bus.load32(addr)?;
+                        let val = (old as i32).max(cpu.reg(rs2) as i32) as u32;
+                        bus.store32(addr, val)?;
+                        cpu.set_reg(rd, old);
+                        Ok(next)
+                    }
+                    0b11000 => { // AMOMINU.W
+                        let addr = cpu.reg(rs1);
+                        let old = bus.load32(addr)?;
+                        bus.store32(addr, old.min(cpu.reg(rs2)))?;
+                        cpu.set_reg(rd, old);
+                        Ok(next)
+                    }
+                    0b11100 => { // AMOMAXU.W
+                        let addr = cpu.reg(rs1);
+                        let old = bus.load32(addr)?;
+                        bus.store32(addr, old.max(cpu.reg(rs2)))?;
+                        cpu.set_reg(rd, old);
+                        Ok(next)
+                    }
                     _ => Err(Exception::IllegalInstruction(raw)),
                 }
             }

@@ -4,7 +4,7 @@ pub struct Cpu {
     pub regs: [u32; 32], // x0..x31  (x0 hardwired to 0)
     pub pc: u32,
     pub csrs: [u32; 4096], // CSR file (12-bit address space)
-    pub fregs: [u32; 32],
+    pub reservation: Option<u32> // for A extension
 }
 
 impl Cpu {
@@ -15,7 +15,7 @@ impl Cpu {
             regs,
             pc: entry,
             csrs: [0u32; 4096],
-            fregs: [0u32; 32],
+            reservation: None,
         }
     }
 
@@ -30,28 +30,15 @@ impl Cpu {
         }
     }
 
-    pub fn freg(&self, idx: usize) -> u32 {
-        self.fregs[idx]
-    }
-
-    pub fn set_freg(&mut self, idx: usize, val: u32) {
-        self.fregs[idx] = val;
-    }
-
     pub fn read_csr(&self, csr: usize) -> u32 {
         match csr {
-            0x001 => self.csrs[0x003] & 0x1F,       // fflags = fcsr[4:0]
-            0x002 => (self.csrs[0x003] >> 5) & 0x7, // frm = fcsr[7:5]
-            0xf14 => 0,                             // mhartid always 0 (single core)
+            0xf14 => 0, // mhartid always 0 (single core)
             _ => self.csrs[csr],
         }
     }
 
     pub fn write_csr(&mut self, csr: usize, val: u32) {
         match csr {
-            0x001 => self.csrs[0x003] = (self.csrs[0x003] & !0x1F) | (val & 0x1F), // fflags
-            0x002 => self.csrs[0x003] = (self.csrs[0x003] & !0xE0) | ((val & 0x7) << 5), // frm
-            0x003 => self.csrs[0x003] = val & 0xFF,                                // fcsr
             0xf14 => {} // mhartid read-only
             _ => self.csrs[csr] = val,
         }

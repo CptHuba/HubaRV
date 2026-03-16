@@ -12,7 +12,7 @@ YELLOW='\033[1;33m'
 BOLD='\033[1m'
 RESET='\033[0m'
 
-ALL_SUITES=(I M A F)
+ALL_SUITES=(I M A)
 
 if [ $# -gt 0 ]; then
     SUITES=("$@")
